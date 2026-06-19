@@ -1,5 +1,7 @@
 __pycache__/
 *.pyc
 config.json
+contacts.csv
 uploads/
 *.xlsx
+.claude/
