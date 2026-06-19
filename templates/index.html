@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Job Application Tracker</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <style>
+    :root { --primary:#1a56db; }
+    body  { background:#f3f4f6; font-family:'Segoe UI',sans-serif; }
+
+    .crm-header {
+      background:linear-gradient(135deg,#1e3a8a 0%,#1a56db 100%);
+      color:#fff; padding:1.2rem 2rem;
+    }
+    .crm-header h1 { font-size:1.5rem; font-weight:700; margin:0; }
+    .crm-header p  { font-size:.82rem; opacity:.8; margin:0; }
+
+    .stat-card {
+      border-radius:12px; padding:1rem 1.4rem; color:#fff;
+      display:flex; align-items:center; gap:.8rem;
+    }
+    .stat-card .icon { font-size:1.8rem; opacity:.85; }
+    .stat-card .num  { font-size:2rem; font-weight:700; line-height:1; }
+    .stat-card .lbl  { font-size:.72rem; opacity:.85; text-transform:uppercase; letter-spacing:.05em; }
+    .card-total   { background:linear-gradient(135deg,#2563eb,#1d4ed8); }
+    .card-applied { background:linear-gradient(135deg,#059669,#047857); }
+    .card-pending { background:linear-gradient(135deg,#d97706,#b45309); }
+
+    .table-card { background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(0,0,0,.08); overflow:hidden; }
+    .table thead th {
+      background:#f8fafc; border-bottom:2px solid #e2e8f0;
+      font-size:.76rem; text-transform:uppercase; letter-spacing:.06em;
+      color:#64748b; font-weight:600; white-space:nowrap;
+    }
+    .table tbody tr:hover { background:#f0f7ff; }
+    .table td { vertical-align:middle; font-size:.87rem; }
+
+    .badge-applied    { background:#dcfce7; color:#166534; font-weight:600; }
+    .badge-notapplied { background:#fee2e2; color:#991b1b; font-weight:600; }
+
+    .btn-gmail {
+      background:#ea4335; color:#fff; border:none; border-radius:8px;
+      padding:.32rem .7rem; font-size:.78rem; font-weight:600;
+      display:inline-flex; align-items:center; gap:.3rem; transition:background .15s;
+    }
+    .btn-gmail:hover { background:#c5221f; color:#fff; }
+    .btn-icon {
+      background:transparent; border:1px solid #e2e8f0; border-radius:8px;
+      padding:.32rem .58rem; font-size:.78rem; color:#64748b; transition:all .15s;
+    }
+    .btn-icon:hover        { background:#f1f5f9; border-color:#94a3b8; color:#1e40af; }
+    .btn-icon.danger:hover { background:#fee2e2; border-color:#fca5a5; color:#dc2626; }
+    .btn-icon.call-done    { border-color:#059669; color:#059669; background:#f0fdf4; }
+    .btn-icon.call-done:hover { background:#dcfce7; border-color:#047857; color:#047857; }
+
+    /* ── Call logs drawer ── */
+    .cl-drawer {
+      position:fixed; right:-440px; top:0; height:100vh; width:420px;
+      background:#fff; box-shadow:-4px 0 24px rgba(0,0,0,.13);
+      z-index:1055; transition:right .28s cubic-bezier(.4,0,.2,1);
+      display:flex; flex-direction:column;
+    }
+    .cl-drawer.open { right:0; }
+    .cl-overlay {
+      display:none; position:fixed; inset:0;
+      background:rgba(15,23,42,.35); z-index:1054; backdrop-filter:blur(2px);
+    }
+    .cl-overlay.open { display:block; }
+    .cl-header {
+      padding:1rem 1.2rem; border-bottom:2px solid #f1f5f9;
+      display:flex; align-items:center; justify-content:space-between; flex-shrink:0;
+    }
+    .cl-body { overflow-y:auto; padding:1rem 1.2rem; flex:1; }
+    .log-card {
+      border:1.5px solid #e2e8f0; border-radius:10px; padding:.9rem 1rem;
+      margin-bottom:.75rem; transition:border-color .15s;
+    }
+    .log-card:hover { border-color:#93c5fd; }
+    .log-notes {
+      font-size:.78rem; color:#475569; white-space:pre-wrap;
+      background:#f8fafc; border-radius:6px; padding:.5rem .7rem;
+      max-height:120px; overflow-y:auto; margin-top:.5rem;
+    }
+
+    .search-input {
+      border-radius:10px; border:1.5px solid #e2e8f0;
+      padding:.52rem 1rem .52rem 2.5rem; font-size:.87rem; width:100%;
+      background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%2394a3b8' viewBox='0 0 16 16'%3E%3Cpath d='M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.099zm-5.44 1.406a5.5 5.5 0 1 1 0-11 5.5 5.5 0 0 1 0 11z'/%3E%3C/svg%3E") no-repeat 10px center;
+      transition:border-color .15s;
+    }
+    .search-input:focus { outline:none; border-color:#1a56db; box-shadow:0 0 0 3px rgba(26,86,219,.12); }
+
+    .filter-pill {
+      border:1.5px solid #e2e8f0; border-radius:20px; padding:.28rem .85rem;
+      font-size:.78rem; cursor:pointer; background:#fff; color:#64748b; transition:all .15s;
+      user-select:none;
+    }
+    .filter-pill.active { background:#1a56db; border-color:#1a56db; color:#fff; }
+
+    .sender-chip {
+      display:inline-flex; align-items:center; gap:.4rem;
+      border:2px solid #e2e8f0; border-radius:10px; padding:.5rem 1rem;
+      cursor:pointer; font-size:.85rem; background:#fff; transition:all .15s; width:100%;
+    }
+    .sender-chip:hover  { border-color:#1a56db; background:#eff6ff; }
+    .sender-chip.active { border-color:#1a56db; background:#eff6ff; color:#1a56db; font-weight:600; }
+
+    .toast-container { position:fixed; bottom:1.5rem; right:1.5rem; z-index:9999; }
+    .modal-header { border-bottom:2px solid #f1f5f9; }
+    .modal-footer { border-top:2px solid #f1f5f9; }
+    .company-name { font-weight:600; color:#1e293b; }
+    .email-cell   { color:#1a56db; font-size:.82rem; }
+    .phone-cell   { color:#475569; font-size:.82rem; }
+    #noResults    { display:none; text-align:center; padding:3rem; color:#94a3b8; }
+
+    .upload-zone {
+      border:2px dashed #cbd5e1; border-radius:12px; padding:2rem; text-align:center;
+      cursor:pointer; transition:all .2s; background:#f8fafc;
+    }
+    .upload-zone:hover, .upload-zone.drag { border-color:#1a56db; background:#eff6ff; }
+    .upload-zone i { font-size:2.5rem; color:#94a3b8; }
+  </style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<div class="crm-header">
+  <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <h1><i class="fa-solid fa-briefcase me-2"></i>Job Application Tracker</h1>
+      <p>Track your job applications</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-light btn-sm" onclick="openSettings()">
+        <i class="fa-solid fa-gear me-1"></i>Email Accounts
+      </button>
+      <button class="btn btn-success btn-sm fw-semibold" onclick="openCallLogs()">
+        <i class="fa-solid fa-phone-volume me-1"></i>Call Logs
+      </button>
+      <button class="btn btn-warning btn-sm fw-semibold" onclick="new bootstrap.Modal(document.getElementById('uploadModal')).show()">
+        <i class="fa-solid fa-file-excel me-1"></i>Import Excel
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ STATS ═══ -->
+<div class="container-fluid px-4 py-3">
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="stat-card card-total">
+        <div class="icon"><i class="fa-solid fa-building"></i></div>
+        <div>
+          <div class="num" id="stat-total">{{ total }}</div>
+          <div class="lbl">Total Companies</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="stat-card card-applied">
+        <div class="icon"><i class="fa-solid fa-circle-check"></i></div>
+        <div>
+          <div class="num" id="stat-applied">{{ applied }}</div>
+          <div class="lbl">Applied</div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="stat-card card-pending">
+        <div class="icon"><i class="fa-solid fa-clock"></i></div>
+        <div>
+          <div class="num" id="stat-pending">{{ not_applied }}</div>
+          <div class="lbl">Not Applied Yet</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ TOOLBAR ═══ -->
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <div class="position-relative flex-grow-1" style="max-width:340px;">
+      <input id="searchInput" class="search-input" type="text"
+             placeholder="Search company or email…" oninput="filterTable()" />
+    </div>
+    <div class="d-flex gap-2">
+      <span class="filter-pill active" onclick="setFilter('all',this)">All</span>
+      <span class="filter-pill"        onclick="setFilter('no',this)">Pending</span>
+      <span class="filter-pill"        onclick="setFilter('yes',this)">Applied</span>
+    </div>
+    <button class="btn btn-primary btn-sm ms-auto" onclick="new bootstrap.Modal(document.getElementById('addModal')).show()">
+      <i class="fa-solid fa-plus me-1"></i>Add Company
+    </button>
+  </div>
+
+  <!-- ═══ TABLE ═══ -->
+  <div class="table-card">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="contactsTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Company</th>
+            <th>Email</th>
+            <th>Phone</th>
+            <th>Status</th>
+            <th>Applied Date</th>
+            <th>Calls</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in contacts %}
+          <tr id="row-{{ c._idx }}"
+              data-applied="{{ c.Applied | lower }}"
+              data-search="{{ c['Company Name'] | lower }} {{ c.Email | lower }}">
+            <td class="text-muted" style="font-size:.76rem;">{{ loop.index }}</td>
+            <td>
+              <div class="company-name">{{ c['Company Name'] }}</div>
+              {% if c['HR Name'] %}<div style="font-size:.74rem;color:#94a3b8;">{{ c['HR Name'] }}</div>{% endif %}
+            </td>
+            <td><a href="mailto:{{ c.Email }}" class="email-cell">{{ c.Email }}</a></td>
+            <td class="phone-cell">{{ c.Phone }}</td>
+            <td>
+              <span id="badge-{{ c._idx }}" class="badge rounded-pill px-3 py-2
+                {% if c.Applied == 'Yes' %}badge-applied{% else %}badge-notapplied{% endif %}">
+                {% if c.Applied == 'Yes' %}
+                  <i class="fa-solid fa-check me-1"></i>Applied
+                {% else %}
+                  <i class="fa-solid fa-hourglass me-1"></i>Pending
+                {% endif %}
+              </span>
+            </td>
+            <td id="date-{{ c._idx }}" style="font-size:.8rem;color:#64748b;">
+              {{ c['Applied Date'] if c['Applied Date'] else '—' }}
+            </td>
+            <td style="font-size:.8rem;">
+              <span id="calls-{{ c._idx }}">{{ c['Calls Count'] }}</span>
+              {% if c['Calls Count'] and c['Calls Count'] != '0' %}
+                <i class="fa-solid fa-phone text-success ms-1" style="font-size:.7rem;"></i>
+              {% endif %}
+            </td>
+            <td>
+              <div class="d-flex gap-1 flex-wrap">
+                <button class="btn-gmail" onclick="openSenderPicker({{ c._idx }})">
+                  <i class="fa-brands fa-google"></i> Send
+                </button>
+                {% if c.Applied != 'Yes' %}
+                <button class="btn-icon" title="Mark Applied" onclick="markApplied({{ c._idx }})">
+                  <i class="fa-solid fa-check"></i>
+                </button>
+                {% else %}
+                <button class="btn-icon" title="Undo Applied" onclick="markNotApplied({{ c._idx }})">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+                {% endif %}
+                <button class="btn-icon" title="Notes"
+                  onclick="openNotes({{ c._idx }},'{{ c['Company Name']|replace("'","\\'") }}')">
+                  <i class="fa-solid fa-note-sticky"></i>
+                </button>
+                <button class="btn-icon {% if c['Calls Count'] > 0 %}call-done{% endif %}"
+                  id="callbtn-{{ c._idx }}" title="Log Call"
+                  onclick="openCallLog({{ c._idx }},'{{ c['Company Name']|replace("'","\\'") }}')">
+                  <i class="fa-solid fa-phone"></i>
+                </button>
+                <button class="btn-icon danger" title="Delete" onclick="deleteCompany({{ c._idx }})">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div id="noResults">
+      <i class="fa-solid fa-magnifying-glass fa-2x mb-2"></i>
+      <p>No companies match your search.</p>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ SENDER PICKER MODAL ═══ -->
+<div class="modal fade" id="senderModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-brands fa-google text-danger me-2"></i>Send Email</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted mb-1" style="font-size:.82rem;">Sending to</p>
+        <p class="fw-bold mb-3" id="spRecipient"></p>
+
+        <label class="form-label fw-semibold">Send from which Gmail account?</label>
+        <div id="senderList" class="d-flex flex-column gap-2 mb-3"></div>
+
+        <div class="input-group">
+          <input id="senderCustom" type="email" class="form-control" placeholder="Or type a Gmail address…" />
+          <input id="senderCustomSlot" type="number" class="form-control" style="max-width:80px;"
+                 min="0" max="9" value="0" title="Account slot (0=first Gmail, 1=second…)" />
+          <button class="btn btn-outline-secondary" onclick="addSenderAndPick()">Use this</button>
+        </div>
+        <div class="text-muted mt-1" style="font-size:.75rem;">
+          Slot: 0 = your first/main Google account, 1 = second account, etc.
+        </div>
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" id="saveSenderCheck" checked />
+          <label class="form-check-label" style="font-size:.82rem;">Save for next time</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="openGmailBtn" disabled onclick="doOpenGmail()">
+          <i class="fa-solid fa-envelope-open me-1"></i>Open Gmail
+        </button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ GMAIL SENT CONFIRM MODAL ═══ -->
+<div class="modal fade" id="gmailModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-envelope-open text-primary me-2"></i>Gmail Opened</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center py-3">
+        <p class="mb-1">Gmail compose opened for</p>
+        <p class="fw-bold fs-5 mb-0" id="gmailCompany"></p>
+        <p class="text-muted small mb-3" id="gmailEmail"></p>
+        <hr />
+        <p class="mb-0 fw-semibold">Did you send the email?</p>
+      </div>
+      <div class="modal-footer justify-content-center gap-3">
+        <button class="btn btn-success px-4" id="gmailYesBtn">
+          <i class="fa-solid fa-check me-1"></i>Yes, Sent!
+        </button>
+        <button class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Not Yet</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ NOTES MODAL ═══ -->
+<div class="modal fade" id="notesModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-note-sticky text-warning me-2"></i>Notes — <span id="notesCompany"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <textarea id="notesText" class="form-control" rows="6" placeholder="Add notes about this company…"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="saveNotes()"><i class="fa-solid fa-save me-1"></i>Save</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ CALL LOG MODAL ═══ -->
+<div class="modal fade" id="callModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-phone text-success me-2"></i>Call Log — <span id="callCompany"></span></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div id="callHistory" class="mb-3 p-2 bg-light rounded"
+             style="min-height:50px;font-size:.8rem;white-space:pre-wrap;max-height:160px;overflow-y:auto;"></div>
+        <label class="form-label fw-semibold">New Call Note</label>
+        <textarea id="callText" class="form-control" rows="3"
+                  placeholder="e.g. Spoke to HR, asked for updated CV…"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-success" onclick="saveCall()"><i class="fa-solid fa-phone me-1"></i>Log Call</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ ADD COMPANY MODAL ═══ -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-plus-circle text-primary me-2"></i>Add Company</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Company Name <span class="text-danger">*</span></label>
+          <input id="addCompany" class="form-control" placeholder="e.g. Maersk India Pvt Ltd" />
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-semibold">Email <span class="text-danger">*</span></label>
+          <input id="addEmail" type="email" class="form-control" placeholder="hr@company.com" />
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-6">
+            <label class="form-label fw-semibold">Phone</label>
+            <input id="addPhone" class="form-control" placeholder="+91 9800000000" />
+          </div>
+          <div class="col-6">
+            <label class="form-label fw-semibold">HR Name</label>
+            <input id="addHR" class="form-control" placeholder="Optional" />
+          </div>
+        </div>
+        <div class="mb-2">
+          <label class="form-label fw-semibold">Notes</label>
+          <textarea id="addNotes" class="form-control" rows="2" placeholder="Any notes…"></textarea>
+        </div>
+        <div id="addError" class="text-danger small d-none"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="submitAddCompany()"><i class="fa-solid fa-plus me-1"></i>Add Company</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ IMPORT EXCEL MODAL ═══ -->
+<div class="modal fade" id="uploadModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-file-excel text-success me-2"></i>Import Excel Sheet</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small mb-3">
+          Upload any <strong>.xlsx</strong> file. Duplicate emails are skipped automatically.
+          Supports both the original single-column format and standard multi-column Excel.
+        </p>
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('excelFile').click()">
+          <i class="fa-solid fa-cloud-arrow-up mb-2"></i>
+          <p class="mb-1 fw-semibold">Click to choose a file</p>
+          <p class="text-muted small mb-0">or drag &amp; drop here</p>
+          <p id="uploadFileName" class="text-primary mt-2 mb-0 small fw-semibold"></p>
+        </div>
+        <input type="file" id="excelFile" accept=".xlsx,.xls" style="display:none"
+               onchange="onFileChosen(this)" />
+        <div id="uploadResult" class="mt-3"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-success" id="uploadBtn" onclick="uploadExcel()" disabled>
+          <i class="fa-solid fa-upload me-1"></i>Import
+        </button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ SETTINGS MODAL ═══ -->
+<div class="modal fade" id="settingsModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa-solid fa-gear me-2"></i>Gmail Accounts</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-muted small">These are your saved Gmail addresses shown when you send an email.</p>
+        <div id="settingsList" class="d-flex flex-column gap-2 mb-3"></div>
+        <div class="input-group">
+          <input id="newSenderInput" type="email" class="form-control" placeholder="Gmail address…" />
+          <input id="newSenderSlot" type="number" class="form-control" style="max-width:75px;"
+                 min="0" max="9" value="0" title="Account slot" placeholder="Slot" />
+          <button class="btn btn-primary" onclick="addSenderToSettings()">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+        </div>
+        <div class="text-muted mt-1" style="font-size:.75rem;">
+          Slot 0 = first Google account, 1 = second, 2 = third…
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="saveSettings()"><i class="fa-solid fa-save me-1"></i>Save</button>
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══ CALL LOGS DRAWER ═══ -->
+<div class="cl-overlay" id="clOverlay" onclick="closeCallLogs()"></div>
+<div class="cl-drawer" id="clDrawer">
+  <div class="cl-header">
+    <div>
+      <h5 class="mb-0 fw-bold"><i class="fa-solid fa-phone-volume text-success me-2"></i>Call Logs</h5>
+      <p class="text-muted mb-0" style="font-size:.78rem;" id="clSubtitle">All logged calls</p>
+    </div>
+    <button class="btn btn-sm btn-outline-secondary" onclick="closeCallLogs()">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+  </div>
+  <div class="cl-body" id="clBody">
+    <div class="text-center text-muted py-5">
+      <i class="fa-solid fa-phone-slash fa-2x mb-2"></i>
+      <p>No calls logged yet.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div class="toast-container">
+  <div id="toast" class="toast align-items-center text-white border-0" role="alert">
+    <div class="d-flex">
+      <div class="toast-body fw-semibold" id="toastMsg"></div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let currentIdx    = null;
+let currentFilter = 'all';
+let pendingGmailIdx    = null;
+let pendingSenderEmail = '';
+let pendingSenderSlot  = '0';
+let senderEmails  = {{ sender_emails | tojson }};  // [{email, slot}, ...]
+
+// ── Filter ───────────────────────────────────────────────────────────────────
+function filterTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const rows = document.querySelectorAll('#contactsTable tbody tr');
+  let visible = 0;
+  rows.forEach(row => {
+    const sm = row.dataset.search.includes(q);
+    const fm = currentFilter === 'all' || row.dataset.applied === currentFilter;
+    const show = sm && fm;
+    row.style.display = show ? '' : 'none';
+    if (show) visible++;
+  });
+  document.getElementById('noResults').style.display = visible === 0 ? 'block' : 'none';
+}
+
+function setFilter(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  filterTable();
+}
+
+// ── Sender picker ─────────────────────────────────────────────────────────────
+function openSenderPicker(idx) {
+  pendingGmailIdx    = idx;
+  pendingSenderEmail = '';
+  document.getElementById('openGmailBtn').disabled = true;
+  document.getElementById('senderCustom').value = '';
+
+  // Fill recipient info
+  fetch(`/get_details/${idx}`)
+    .then(r => r.json())
+    .then(d => {
+      document.getElementById('spRecipient').textContent =
+        `${d['Company Name']}  <${d['Email']}>`;
+    });
+
+  renderSenderList();
+  new bootstrap.Modal(document.getElementById('senderModal')).show();
+}
+
+function renderSenderList() {
+  const list = document.getElementById('senderList');
+  list.innerHTML = senderEmails.length ? '' : '<p class="text-muted small">No saved accounts. Add one below.</p>';
+  senderEmails.forEach((acc, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'sender-chip';
+    chip.innerHTML = `
+      <i class="fa-solid fa-envelope text-primary" style="flex-shrink:0;"></i>
+      <span class="flex-grow-1">${acc.email}</span>
+      <span class="badge bg-light text-secondary me-1" style="font-size:.7rem;">Slot ${acc.slot}</span>
+      <button class="remove-btn" title="Remove"
+              style="background:none;border:none;color:#ef4444;padding:0 2px;font-size:.85rem;line-height:1;"
+              onclick="removeSenderFromPicker(${i}, event)">
+        <i class="fa-solid fa-xmark"></i>
+      </button>`;
+    chip.onclick = (e) => {
+      if (!e.target.closest('.remove-btn')) selectSender(acc.email, acc.slot, chip);
+    };
+    list.appendChild(chip);
+  });
+}
+
+function removeSenderFromPicker(i, e) {
+  e.stopPropagation();
+  senderEmails.splice(i, 1);
+  fetch('/save_settings', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sender_emails: senderEmails })
+  });
+  renderSenderList();
+  pendingSenderEmail = '';
+  document.getElementById('openGmailBtn').disabled = true;
+}
+
+function selectSender(email, slot, chip) {
+  document.querySelectorAll('.sender-chip').forEach(c => c.classList.remove('active'));
+  chip.classList.add('active');
+  pendingSenderEmail = email;
+  pendingSenderSlot  = String(slot);
+  document.getElementById('openGmailBtn').disabled = false;
+}
+
+function addSenderAndPick() {
+  const email = document.getElementById('senderCustom').value.trim();
+  const slot  = document.getElementById('senderCustomSlot').value.trim() || '0';
+  if (!email || !email.includes('@')) return;
+  if (document.getElementById('saveSenderCheck').checked &&
+      !senderEmails.find(a => a.email === email)) {
+    senderEmails.push({ email, slot: parseInt(slot) });
+    fetch('/save_settings', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ sender_emails: senderEmails })
+    });
+    renderSenderList();
+  }
+  pendingSenderEmail = email;
+  pendingSenderSlot  = slot;
+  document.getElementById('openGmailBtn').disabled = false;
+  document.querySelectorAll('.sender-chip').forEach(c => {
+    if (c.querySelector('span').textContent === email) c.classList.add('active');
+  });
+}
+
+function doOpenGmail() {
+  const idx    = pendingGmailIdx;
+  const sender = pendingSenderEmail;
+  bootstrap.Modal.getInstance(document.getElementById('senderModal')).hide();
+
+  fetch(`/gmail_url/${idx}?sender=${encodeURIComponent(sender)}&slot=${encodeURIComponent(pendingSenderSlot)}`)
+    .then(r => r.json())
+    .then(data => {
+      window.open(data.url, '_blank');
+      document.getElementById('gmailCompany').textContent = data.company;
+      document.getElementById('gmailEmail').textContent   = data.email;
+      document.getElementById('gmailYesBtn').onclick = () => {
+        markApplied(idx);
+        bootstrap.Modal.getInstance(document.getElementById('gmailModal')).hide();
+      };
+      setTimeout(() => new bootstrap.Modal(document.getElementById('gmailModal')).show(), 300);
+    });
+}
+
+// ── Mark applied ──────────────────────────────────────────────────────────────
+function markApplied(idx) {
+  fetch(`/mark_applied/${idx}`, { method:'POST' })
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) return;
+      const row = document.getElementById(`row-${idx}`);
+      row.dataset.applied = 'yes';
+      document.getElementById(`badge-${idx}`).className = 'badge rounded-pill px-3 py-2 badge-applied';
+      document.getElementById(`badge-${idx}`).innerHTML = '<i class="fa-solid fa-check me-1"></i>Applied';
+      document.getElementById(`date-${idx}`).textContent = data.date;
+      const btn = row.querySelector('[title="Mark Applied"]');
+      if (btn) { btn.title = 'Undo Applied'; btn.innerHTML = '<i class="fa-solid fa-rotate-left"></i>'; btn.onclick = () => markNotApplied(idx); }
+      updateStats();
+      showToast('Marked as Applied!', 'success');
+    });
+}
+
+function markNotApplied(idx) {
+  fetch(`/mark_not_applied/${idx}`, { method:'POST' })
+    .then(r => r.json())
+    .then(data => {
+      if (!data.success) return;
+      const row = document.getElementById(`row-${idx}`);
+      row.dataset.applied = 'no';
+      document.getElementById(`badge-${idx}`).className = 'badge rounded-pill px-3 py-2 badge-notapplied';
+      document.getElementById(`badge-${idx}`).innerHTML = '<i class="fa-solid fa-hourglass me-1"></i>Pending';
+      document.getElementById(`date-${idx}`).textContent = '—';
+      const btn = row.querySelector('[title="Undo Applied"]');
+      if (btn) { btn.title = 'Mark Applied'; btn.innerHTML = '<i class="fa-solid fa-check"></i>'; btn.onclick = () => markApplied(idx); }
+      updateStats();
+      showToast('Reverted to Pending', 'warning');
+    });
+}
+
+// ── Notes ─────────────────────────────────────────────────────────────────────
+function openNotes(idx, company) {
+  currentIdx = idx;
+  document.getElementById('notesCompany').textContent = company;
+  fetch(`/get_details/${idx}`).then(r=>r.json())
+    .then(d => { document.getElementById('notesText').value = d['Notes'] || ''; });
+  new bootstrap.Modal(document.getElementById('notesModal')).show();
+}
+
+function saveNotes() {
+  fetch(`/update_note/${currentIdx}`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ note: document.getElementById('notesText').value })
+  }).then(() => {
+    bootstrap.Modal.getInstance(document.getElementById('notesModal')).hide();
+    showToast('Notes saved!', 'success');
+  });
+}
+
+// ── Call log ─────────────────────────────────────────────────────────────────
+function openCallLog(idx, company) {
+  currentIdx = idx;
+  document.getElementById('callCompany').textContent = company;
+  document.getElementById('callText').value = '';
+  fetch(`/get_details/${idx}`).then(r=>r.json())
+    .then(d => { document.getElementById('callHistory').textContent = d['Call Notes'] || 'No calls logged yet.'; });
+  new bootstrap.Modal(document.getElementById('callModal')).show();
+}
+
+function saveCall() {
+  const note = document.getElementById('callText').value.trim();
+  if (!note) return;
+  fetch(`/log_call/${currentIdx}`, {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ call_note: note })
+  }).then(r=>r.json()).then(() => {
+    const el = document.getElementById(`calls-${currentIdx}`);
+    el.textContent = parseInt(el.textContent||'0') + 1;
+    // turn the call button green
+    const btn = document.getElementById(`callbtn-${currentIdx}`);
+    if (btn) btn.classList.add('call-done');
+    bootstrap.Modal.getInstance(document.getElementById('callModal')).hide();
+    showToast('Call logged!', 'success');
+  });
+}
+
+// ── Call Logs Drawer ──────────────────────────────────────────────────────────
+function openCallLogs() {
+  fetch('/get_call_logs')
+    .then(r => r.json())
+    .then(logs => {
+      const body = document.getElementById('clBody');
+      const sub  = document.getElementById('clSubtitle');
+      if (!logs.length) {
+        sub.textContent = 'No calls logged yet';
+        body.innerHTML = `<div class="text-center text-muted py-5">
+          <i class="fa-solid fa-phone-slash fa-2x mb-2"></i><p>No calls logged yet.</p></div>`;
+      } else {
+        sub.textContent = `${logs.length} compan${logs.length > 1 ? 'ies' : 'y'} called`;
+        body.innerHTML = logs.map(c => `
+          <div class="log-card">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="fw-bold" style="font-size:.9rem;">${c.company}</div>
+                <div class="text-muted" style="font-size:.76rem;">${c.email}</div>
+              </div>
+              <div class="text-end">
+                <span class="badge rounded-pill bg-success">${c.calls} call${c.calls > 1 ? 's' : ''}</span>
+                ${c.last_contact ? `<div class="text-muted" style="font-size:.72rem;margin-top:.2rem;">${c.last_contact}</div>` : ''}
+              </div>
+            </div>
+            <div class="log-notes">${c.notes}</div>
+          </div>`).join('');
+      }
+      document.getElementById('clDrawer').classList.add('open');
+      document.getElementById('clOverlay').classList.add('open');
+    });
+}
+
+function closeCallLogs() {
+  document.getElementById('clDrawer').classList.remove('open');
+  document.getElementById('clOverlay').classList.remove('open');
+}
+
+// ── Add company ───────────────────────────────────────────────────────────────
+function submitAddCompany() {
+  const company = document.getElementById('addCompany').value.trim();
+  const email   = document.getElementById('addEmail').value.trim();
+  const errEl   = document.getElementById('addError');
+  if (!company || !email) {
+    errEl.textContent = 'Company Name and Email are required.';
+    errEl.classList.remove('d-none');
+    return;
+  }
+  errEl.classList.add('d-none');
+  fetch('/add_company', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({
+      company, email,
+      phone:   document.getElementById('addPhone').value.trim(),
+      hr_name: document.getElementById('addHR').value.trim(),
+      notes:   document.getElementById('addNotes').value.trim(),
+    })
+  }).then(r=>r.json()).then(d => {
+    if (!d.success) {
+      errEl.textContent = d.error || 'Something went wrong.';
+      errEl.classList.remove('d-none');
+      return;
+    }
+    bootstrap.Modal.getInstance(document.getElementById('addModal')).hide();
+    showToast(`${company} added!`, 'success');
+    setTimeout(() => location.reload(), 800);
+  });
+}
+
+// ── Delete company ────────────────────────────────────────────────────────────
+function deleteCompany(idx) {
+  const row     = document.getElementById(`row-${idx}`);
+  const company = row.querySelector('.company-name').textContent;
+  if (!confirm(`Delete "${company}"?\n\nThis cannot be undone.`)) return;
+  fetch(`/delete_company/${idx}`, { method:'DELETE' })
+    .then(r=>r.json())
+    .then(d => {
+      if (!d.success) return;
+      row.remove();
+      updateStats();
+      showToast(`${company} deleted`, 'danger');
+    });
+}
+
+// ── Upload Excel ──────────────────────────────────────────────────────────────
+function onFileChosen(input) {
+  const f = input.files[0];
+  if (!f) return;
+  document.getElementById('uploadFileName').textContent = f.name;
+  document.getElementById('uploadBtn').disabled = false;
+  document.getElementById('uploadResult').innerHTML = '';
+}
+
+function uploadExcel() {
+  const file = document.getElementById('excelFile').files[0];
+  if (!file) return;
+  const btn = document.getElementById('uploadBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Importing…';
+
+  const form = new FormData();
+  form.append('file', file);
+  fetch('/upload_excel', { method:'POST', body: form })
+    .then(r=>r.json())
+    .then(d => {
+      btn.innerHTML = '<i class="fa-solid fa-upload me-1"></i>Import';
+      if (!d.success) {
+        document.getElementById('uploadResult').innerHTML =
+          `<div class="alert alert-danger">${d.error}</div>`;
+        btn.disabled = false;
+        return;
+      }
+      document.getElementById('uploadResult').innerHTML =
+        `<div class="alert alert-success">
+          <strong>${d.added}</strong> companies added, <strong>${d.skipped}</strong> duplicates skipped.<br/>
+          Total: <strong>${d.total}</strong> companies.
+        </div>`;
+      showToast(`${d.added} companies imported!`, 'success');
+      setTimeout(() => location.reload(), 1500);
+    });
+}
+
+// Drag-and-drop on upload zone
+(function(){
+  const zone = document.getElementById('uploadZone');
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag');
+    const f = e.dataTransfer.files[0];
+    if (!f) return;
+    document.getElementById('excelFile').files;
+    const dt = new DataTransfer(); dt.items.add(f);
+    document.getElementById('excelFile').files = dt.files;
+    onFileChosen(document.getElementById('excelFile'));
+  });
+})();
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function openSettings() {
+  renderSettingsList();
+  new bootstrap.Modal(document.getElementById('settingsModal')).show();
+}
+
+function renderSettingsList() {
+  const list = document.getElementById('settingsList');
+  list.innerHTML = senderEmails.length ? '' : '<p class="text-muted small">No saved accounts yet.</p>';
+  senderEmails.forEach((acc, i) => {
+    const row = document.createElement('div');
+    row.className = 'd-flex align-items-center gap-2';
+    row.innerHTML = `
+      <span class="flex-grow-1 border rounded px-3 py-2" style="font-size:.87rem;">${acc.email}</span>
+      <span class="badge bg-secondary">Slot ${acc.slot}</span>
+      <button class="btn btn-sm btn-outline-danger" onclick="removeSender(${i})">
+        <i class="fa-solid fa-trash"></i>
+      </button>`;
+    list.appendChild(row);
+  });
+}
+
+function addSenderToSettings() {
+  const email = document.getElementById('newSenderInput').value.trim();
+  const slot  = parseInt(document.getElementById('newSenderSlot').value || '0');
+  if (!email || !email.includes('@') || senderEmails.find(a => a.email === email)) return;
+  senderEmails.push({ email, slot });
+  document.getElementById('newSenderInput').value = '';
+  renderSettingsList();
+}
+
+function removeSender(i) {
+  senderEmails.splice(i, 1);
+  renderSettingsList();
+}
+
+function saveSettings() {
+  fetch('/save_settings', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ sender_emails: senderEmails })
+  }).then(() => {
+    bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
+    showToast('Email accounts saved!', 'success');
+  });
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function updateStats() {
+  const rows = document.querySelectorAll('#contactsTable tbody tr');
+  let applied = 0, total = 0;
+  rows.forEach(r => {
+    if (r.style.display === 'none' && r.id.startsWith('row-')) return; // still count hidden
+    if (r.id && r.id.startsWith('row-')) {
+      total++;
+      if (r.dataset.applied === 'yes') applied++;
+    }
+  });
+  // Count all rows regardless of filter for stats
+  total = document.querySelectorAll('#contactsTable tbody tr[id^="row-"]').length;
+  applied = [...document.querySelectorAll('#contactsTable tbody tr[id^="row-"]')]
+             .filter(r => r.dataset.applied === 'yes').length;
+  document.getElementById('stat-total').textContent   = total;
+  document.getElementById('stat-applied').textContent = applied;
+  document.getElementById('stat-pending').textContent = total - applied;
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function showToast(msg, type = 'success') {
+  const colors = { success:'#059669', warning:'#d97706', danger:'#dc2626' };
+  const el = document.getElementById('toast');
+  el.style.background = colors[type] || colors.success;
+  document.getElementById('toastMsg').textContent = msg;
+  new bootstrap.Toast(el, { delay: 2500 }).show();
+}
+</script>
+</body>
+</html>
